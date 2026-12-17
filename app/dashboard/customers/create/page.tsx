@@ -1,7 +1,12 @@
 import Form from '@/app/ui/customers/create-form';
 import Breadcrumbs from '@/app/ui/invoices/breadcrumbs';
+import { fetchProvinces } from '@/app/lib/data';
 
-export default function Page() {
+export const dynamic = 'force-dynamic';
+
+export default async function Page() {
+  const provinces = await fetchProvinces();
+
   return (
     <main>
       <Breadcrumbs
@@ -14,7 +19,7 @@ export default function Page() {
           },
         ]}
       />
-      <Form />
+      <Form provinces={provinces} />
     </main>
   );
 }

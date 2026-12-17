@@ -29,11 +29,23 @@ export default async function SideNav() {
         <NavLinks />
         <div className="hidden h-auto w-full grow rounded-md bg-gray-50 md:block"></div>
         {session?.user && (
-          <div className="hidden rounded-md bg-gray-50 px-3 py-2 text-xs text-gray-600 md:block">
-            <p className="truncate font-semibold text-gray-900">
-              {session.user.name}
-            </p>
-            <p className="truncate text-gray-500">{session.user.email}</p>
+          <div className="hidden items-center gap-2.5 rounded-md bg-gray-50 px-3 py-2 text-xs text-gray-600 md:flex">
+            {session.user.image && (
+              <Image
+                src={session.user.image}
+                alt={session.user.name ?? 'User'}
+                width={32}
+                height={32}
+                unoptimized
+                className="h-8 w-8 shrink-0 rounded-full object-cover"
+              />
+            )}
+            <div className="min-w-0">
+              <p className="truncate font-semibold text-gray-900">
+                {session.user.name}
+              </p>
+              <p className="truncate text-gray-500">{session.user.email}</p>
+            </div>
           </div>
         )}
         <form action={logout}>

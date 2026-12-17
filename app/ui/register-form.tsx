@@ -5,11 +5,12 @@ import {
   UserIcon,
   AtSymbolIcon,
   KeyIcon,
+  PhotoIcon,
   ExclamationCircleIcon,
 } from '@heroicons/react/24/outline';
 import { ArrowRightIcon } from '@heroicons/react/20/solid';
 import { Button } from './button';
-import { useActionState } from 'react';
+import { useActionState, useEffect, useState } from 'react';
 import { register, type RegisterState } from '@/app/lib/actions';
 import Link from 'next/link';
 
@@ -17,6 +18,43 @@ const initialState: RegisterState = { message: null, errors: {} };
 
 export default function RegisterForm() {
   const [state, formAction, isPending] = useActionState(register, initialState);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [photoFileInfo, setPhotoFileInfo] = useState<string | null>(null);
+  const [photoClientError, setPhotoClientError] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (photoPreview) {
+        URL.revokeObjectURL(photoPreview);
+      }
+    };
+  }, [photoPreview]);
+
+  function handlePhotoChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    setPhotoClientError(null);
+
+    if (!file) {
+      setPhotoPreview(null);
+      setPhotoFileInfo(null);
+      return;
+    }
+
+    if (!file.type.startsWith('image/')) {
+      setPhotoClientError(
+        'Format file tidak valid. Upload harus berupa format gambar (JPG, PNG, WEBP, GIF).',
+      );
+      setPhotoPreview(null);
+      setPhotoFileInfo(null);
+      event.target.value = '';
+      return;
+    }
+
+    const previewUrl = URL.createObjectURL(file);
+    setPhotoPreview(previewUrl);
+    const sizeKB = (file.size / 1024).toFixed(1);
+    setPhotoFileInfo(`${file.name} (${sizeKB} KB)`);
+  }
 
   return (
     <form action={formAction} className="space-y-3">
@@ -137,6 +175,60 @@ export default function RegisterForm() {
               aria-atomic="true"
             >
               {state.errors?.confirmPassword?.map((error) => (
+                <p className="mt-1 text-xs text-red-500" key={error}>
+                  {error}
+                </p>
+              ))}
+            </div>
+          </div>
+
+          {/* Photo Profile */}
+          <div className="mt-4">
+            <label
+              className="mb-2 mt-5 block text-xs font-medium text-gray-900"
+              htmlFor="photo"
+            >
+              Photo Profile
+            </label>
+            <div className="flex items-center gap-3 rounded-md border border-gray-200 bg-white p-3">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border border-gray-200 bg-gray-100">
+                {photoPreview ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={photoPreview}
+                    alt="Preview photo profile"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <PhotoIcon className="h-6 w-6 text-gray-400" />
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <input
+                  id="photo"
+                  name="photo"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                  onChange={handlePhotoChange}
+                  className="block w-full text-xs text-gray-700 file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-blue-50 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-blue-700 hover:file:bg-blue-100"
+                  aria-describedby="photo-error"
+                />
+                <p className="mt-1 text-[11px] text-gray-500">
+                  Format gambar (JPG, PNG, WEBP, GIF). Otomatis di-resize &lt;
+                  500KB.
+                </p>
+                {photoFileInfo && (
+                  <p className="mt-0.5 truncate text-[11px] font-medium text-blue-600">
+                    {photoFileInfo}
+                  </p>
+                )}
+              </div>
+            </div>
+            <div id="photo-error" aria-live="polite" aria-atomic="true">
+              {photoClientError && (
+                <p className="mt-1 text-xs text-red-500">{photoClientError}</p>
+              )}
+              {state.errors?.photo?.map((error) => (
                 <p className="mt-1 text-xs text-red-500" key={error}>
                   {error}
                 </p>

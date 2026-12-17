@@ -6,6 +6,7 @@ import {
   InvoiceForm,
   InvoicesTable,
   LatestInvoiceRaw,
+  Region,
   Revenue,
 } from './definitions';
 import { formatCurrency } from './utils';
@@ -202,15 +203,21 @@ export async function fetchFilteredCustomers(
 		  customers.name,
 		  customers.email,
 		  customers.image_url,
+		  customers.gender,
+		  customers.phone_number,
+		  prov.name AS province_name,
+		  city_reg.name AS city_name,
 		  COUNT(invoices.id) AS total_invoices,
 		  SUM(CASE WHEN invoices.status = 'pending' THEN invoices.amount ELSE 0 END) AS total_pending,
 		  SUM(CASE WHEN invoices.status = 'paid' THEN invoices.amount ELSE 0 END) AS total_paid
 		FROM customers
 		LEFT JOIN invoices ON customers.id = invoices.customer_id
+		LEFT JOIN region prov ON customers.province = prov.code
+		LEFT JOIN region city_reg ON customers.city = city_reg.code
 		WHERE
 		  customers.name ILIKE ${`%${query}%`} OR
         customers.email ILIKE ${`%${query}%`}
-		GROUP BY customers.id, customers.name, customers.email, customers.image_url
+		GROUP BY customers.id, customers.name, customers.email, customers.image_url, customers.gender, customers.phone_number, prov.name, city_reg.name
 		ORDER BY customers.name ASC
 		LIMIT ${CUSTOMERS_PER_PAGE} OFFSET ${offset}
 	  `;
@@ -253,7 +260,13 @@ export async function fetchCustomerById(id: string) {
         customers.id,
         customers.name,
         customers.email,
-        customers.image_url
+        customers.image_url,
+        customers.gender,
+        TO_CHAR(customers.birthdate, 'YYYY-MM-DD') AS birthdate,
+        customers.phone_number,
+        customers.address,
+        customers.province,
+        customers.city
       FROM customers
       WHERE customers.id = ${id};
     `;
@@ -262,5 +275,38 @@ export async function fetchCustomerById(id: string) {
   } catch (error) {
     console.error('Database Error:', error);
     throw new Error('Failed to fetch customer.');
+  }
+}
+
+export async function fetchProvinces(): Promise<Region[]> {
+  try {
+    const data = await sql<Region[]>`
+      SELECT code, name, level, parent_code
+      FROM region
+      WHERE level = 'province'
+      ORDER BY code ASC
+    `;
+    return data;
+  } catch (error) {
+    console.error('Database Error:', error);
+    throw new Error('Failed to fetch provinces.');
+  }
+}
+
+export async function fetchCitiesByProvince(
+  provinceCode: string,
+): Promise<Region[]> {
+  if (!provinceCode) return [];
+  try {
+    const data = await sql<Region[]>`
+      SELECT code, name, level, parent_code
+      FROM region
+      WHERE level = 'city' AND parent_code = ${provinceCode}
+      ORDER BY name ASC
+    `;
+    return data;
+  } catch (error) {
+    console.error('Database Error:', error);
+    throw new Error('Failed to fetch cities.');
   }
 }

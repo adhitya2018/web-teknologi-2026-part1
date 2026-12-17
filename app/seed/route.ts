@@ -11,9 +11,11 @@ async function seedUsers() {
       id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
       name VARCHAR(255) NOT NULL,
       email TEXT NOT NULL UNIQUE,
-      password TEXT NOT NULL
+      password TEXT NOT NULL,
+      image_url VARCHAR(255)
     );
   `;
+  await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS image_url VARCHAR(255);`;
 
   const insertedUsers = await Promise.all(
     users.map(async (user) => {
@@ -63,8 +65,23 @@ async function seedCustomers() {
       id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
       name VARCHAR(255) NOT NULL,
       email VARCHAR(255) NOT NULL,
-      image_url VARCHAR(255) NOT NULL
+      image_url VARCHAR(255) NOT NULL,
+      gender VARCHAR(1),
+      birthdate DATE,
+      phone_number VARCHAR(30),
+      address TEXT,
+      province VARCHAR(10),
+      city VARCHAR(10)
     );
+  `;
+  await sql`
+    ALTER TABLE customers
+      ADD COLUMN IF NOT EXISTS gender VARCHAR(1),
+      ADD COLUMN IF NOT EXISTS birthdate DATE,
+      ADD COLUMN IF NOT EXISTS phone_number VARCHAR(30),
+      ADD COLUMN IF NOT EXISTS address TEXT,
+      ADD COLUMN IF NOT EXISTS province VARCHAR(10),
+      ADD COLUMN IF NOT EXISTS city VARCHAR(10);
   `;
 
   const insertedCustomers = await Promise.all(

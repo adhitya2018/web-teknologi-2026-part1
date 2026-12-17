@@ -7,6 +7,14 @@ export type User = {
   name: string;
   email: string;
   password: string;
+  image_url?: string | null;
+};
+
+export type Region = {
+  code: string;
+  name: string;
+  level: 'province' | 'city';
+  parent_code: string | null;
 };
 
 export type Customer = {
@@ -14,6 +22,12 @@ export type Customer = {
   name: string;
   email: string;
   image_url: string;
+  gender?: 'M' | 'F' | null;
+  birthdate?: string | null;
+  phone_number?: string | null;
+  address?: string | null;
+  province?: string | null;
+  city?: string | null;
 };
 
 export type Invoice = {
@@ -60,6 +74,10 @@ export type CustomersTableType = {
   name: string;
   email: string;
   image_url: string;
+  gender?: 'M' | 'F' | null;
+  phone_number?: string | null;
+  province_name?: string | null;
+  city_name?: string | null;
   total_invoices: number;
   total_pending: number;
   total_paid: number;
@@ -70,6 +88,10 @@ export type FormattedCustomersTable = {
   name: string;
   email: string;
   image_url: string;
+  gender?: 'M' | 'F' | null;
+  phone_number?: string | null;
+  province_name?: string | null;
+  city_name?: string | null;
   total_invoices: number;
   total_pending: string;
   total_paid: string;

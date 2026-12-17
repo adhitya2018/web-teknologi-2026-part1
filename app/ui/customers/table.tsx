@@ -28,15 +28,29 @@ export default async function CustomersTable({
                         <div className="flex items-center gap-3">
                           <Image
                             src={customer.image_url}
-                            className="rounded-full"
+                            className="h-7 w-7 rounded-full object-cover"
                             alt={`${customer.name}'s profile picture`}
                             width={28}
                             height={28}
+                            unoptimized={customer.image_url.startsWith(
+                              '/customers/photo/',
+                            )}
                           />
                           <p>{customer.name}</p>
                         </div>
                       </div>
                       <p className="text-sm text-gray-500">{customer.email}</p>
+                      {(customer.phone_number || customer.city_name) && (
+                        <p className="mt-1 text-xs text-gray-500">
+                          {[
+                            customer.gender ? `(${customer.gender})` : null,
+                            customer.phone_number,
+                            customer.city_name,
+                          ]
+                            .filter(Boolean)
+                            .join(' • ')}
+                        </p>
+                      )}
                     </div>
                   </div>
                   <div className="flex w-full items-center justify-between border-b py-5">
@@ -69,6 +83,15 @@ export default async function CustomersTable({
                     Email
                   </th>
                   <th scope="col" className="px-3 py-5 font-medium">
+                    Gender
+                  </th>
+                  <th scope="col" className="px-3 py-5 font-medium">
+                    Phone
+                  </th>
+                  <th scope="col" className="px-3 py-5 font-medium">
+                    Region
+                  </th>
+                  <th scope="col" className="px-3 py-5 font-medium">
                     Total Invoices
                   </th>
                   <th scope="col" className="px-3 py-5 font-medium">
@@ -90,21 +113,37 @@ export default async function CustomersTable({
                       <div className="flex items-center gap-3">
                         <Image
                           src={customer.image_url}
-                          className="rounded-full"
+                          className="h-7 w-7 rounded-full object-cover"
                           alt={`${customer.name}'s profile picture`}
                           width={28}
                           height={28}
+                          unoptimized={customer.image_url.startsWith(
+                            '/customers/photo/',
+                          )}
                         />
                         <p>{customer.name}</p>
                       </div>
                     </td>
-                    <td className="whitespace-nowrap bg-white px-4 py-5 text-sm">
+                    <td className="whitespace-nowrap bg-white px-3 py-5 text-sm">
                       {customer.email}
                     </td>
-                    <td className="whitespace-nowrap bg-white px-4 py-5 text-sm">
+                    <td className="whitespace-nowrap bg-white px-3 py-5 text-sm">
+                      {customer.gender ?? '-'}
+                    </td>
+                    <td className="whitespace-nowrap bg-white px-3 py-5 text-sm">
+                      {customer.phone_number ?? '-'}
+                    </td>
+                    <td className="whitespace-nowrap bg-white px-3 py-5 text-sm">
+                      {customer.city_name || customer.province_name
+                        ? [customer.city_name, customer.province_name]
+                            .filter(Boolean)
+                            .join(', ')
+                        : '-'}
+                    </td>
+                    <td className="whitespace-nowrap bg-white px-3 py-5 text-sm">
                       {customer.total_invoices}
                     </td>
-                    <td className="whitespace-nowrap bg-white px-4 py-5 text-sm">
+                    <td className="whitespace-nowrap bg-white px-3 py-5 text-sm">
                       {customer.total_pending}
                     </td>
                     <td className="whitespace-nowrap bg-white px-4 py-5 text-sm">

@@ -8,6 +8,7 @@ import { z } from 'zod';
 import bcrypt from 'bcrypt';
 import postgres from 'postgres';
 import crypto from 'crypto';
+import { processAndSaveProfilePhoto } from '@/app/lib/image-upload';
 
 const sql = postgres(process.env.POSTGRES_URL!, { ssl: 'require' });
 
@@ -17,6 +18,7 @@ export type RegisterState = {
     email?: string[];
     password?: string[];
     confirmPassword?: string[];
+    photo?: string[];
   };
   message?: string | null;
 };
@@ -34,7 +36,13 @@ export type CustomerState = {
   errors?: {
     name?: string[];
     email?: string[];
-    image_url?: string[];
+    gender?: string[];
+    birthdate?: string[];
+    phone_number?: string[];
+    address?: string[];
+    province?: string[];
+    city?: string[];
+    photo?: string[];
   };
   message?: string | null;
 };
@@ -90,10 +98,35 @@ const CustomerFormSchema = z.object({
     .trim()
     .toLowerCase()
     .email({ message: 'Please enter a valid email address.' }),
-  image_url: z
+  gender: z.enum(['M', 'F'], {
+    errorMap: () => ({ message: 'Please select a valid gender (M or F).' }),
+  }),
+  birthdate: z
     .string()
     .trim()
-    .startsWith('/customers/', { message: 'Please choose a valid profile avatar.' }),
+    .regex(/^\d{4}-\d{2}-\d{2}$/, {
+      message: 'Please enter a valid birthdate (YYYY-MM-DD).',
+    }),
+  phone_number: z
+    .string()
+    .trim()
+    .min(8, { message: 'Please enter a valid phone number (min. 8 digits).' })
+    .max(30, { message: 'Phone number is too long (max. 30 characters).' })
+    .regex(/^[0-9+\-\s()]+$/, {
+      message: 'Phone number may only contain digits, +, -, spaces, or ().',
+    }),
+  address: z
+    .string()
+    .trim()
+    .min(5, { message: 'Please enter an address (at least 5 characters).' }),
+  province: z
+    .string()
+    .trim()
+    .min(2, { message: 'Please select a province.' }),
+  city: z
+    .string()
+    .trim()
+    .min(2, { message: 'Please select a city.' }),
 });
 
 const CreateCustomerSchema = CustomerFormSchema.omit({ id: true });
@@ -150,6 +183,29 @@ export async function register(
   }
 
   const { name, email, password } = validatedFields.data;
+  const photoEntry = formData.get('photo');
+  let imageUrl: string | null = null;
+
+  if (photoEntry instanceof File && photoEntry.size > 0) {
+    try {
+      const uploaded = await processAndSaveProfilePhoto(
+        photoEntry,
+        'accounts/photo',
+      );
+      imageUrl = uploaded.url;
+    } catch (error) {
+      const errMsg =
+        error instanceof Error
+          ? error.message
+          : 'Gagal memproses foto profil.';
+      return {
+        errors: {
+          photo: [errMsg],
+        },
+        message: 'Upload foto profil gagal. Pastikan file berupa gambar.',
+      };
+    }
+  }
 
   try {
     const existingUsers = await sql`
@@ -169,8 +225,8 @@ export async function register(
     const id = crypto.randomUUID();
 
     await sql`
-      INSERT INTO users (id, name, email, password)
-      VALUES (${id}, ${name}, ${email}, ${hashedPassword})
+      INSERT INTO users (id, name, email, password, image_url)
+      VALUES (${id}, ${name}, ${email}, ${hashedPassword}, ${imageUrl})
     `;
   } catch (error) {
     console.error('Database Error during registration:', error);
@@ -289,7 +345,12 @@ export async function createCustomer(
   const validatedFields = CreateCustomerSchema.safeParse({
     name: formData.get('name') ?? '',
     email: formData.get('email') ?? '',
-    image_url: formData.get('image_url') ?? '/customers/amy-burns.png',
+    gender: formData.get('gender') ?? '',
+    birthdate: formData.get('birthdate') ?? '',
+    phone_number: formData.get('phone_number') ?? '',
+    address: formData.get('address') ?? '',
+    province: formData.get('province') ?? '',
+    city: formData.get('city') ?? '',
   });
 
   if (!validatedFields.success) {
@@ -299,13 +360,68 @@ export async function createCustomer(
     };
   }
 
-  const { name, email, image_url } = validatedFields.data;
+  const photoEntry = formData.get('photo');
+  if (!(photoEntry instanceof File) || photoEntry.size === 0) {
+    return {
+      errors: {
+        photo: ['Please upload a profile photo (image format).'],
+      },
+      message: 'Photo profile is required.',
+    };
+  }
+
+  const { name, email, gender, birthdate, phone_number, address, province, city } =
+    validatedFields.data;
+
+  try {
+    const validCity = await sql`
+      SELECT code FROM region
+      WHERE code = ${city} AND level = 'city' AND parent_code = ${province}
+    `;
+    if (validCity.length === 0) {
+      return {
+        errors: {
+          city: ['Selected city does not match the chosen province.'],
+        },
+        message: 'Invalid province and city combination.',
+      };
+    }
+  } catch (error) {
+    console.error('Database Error validating region:', error);
+    return {
+      message: 'Database Error: Failed to validate region.',
+    };
+  }
+
+  let imageUrl: string;
+  try {
+    const uploaded = await processAndSaveProfilePhoto(
+      photoEntry,
+      'customers/photo',
+    );
+    imageUrl = uploaded.url;
+  } catch (error) {
+    const errMsg =
+      error instanceof Error ? error.message : 'Failed to upload profile photo.';
+    return {
+      errors: {
+        photo: [errMsg],
+      },
+      message: 'Image upload failed. Please upload a valid image file.',
+    };
+  }
+
   const id = crypto.randomUUID();
 
   try {
     await sql`
-      INSERT INTO customers (id, name, email, image_url)
-      VALUES (${id}, ${name}, ${email}, ${image_url})
+      INSERT INTO customers (
+        id, name, email, image_url, gender, birthdate, phone_number, address, province, city
+      )
+      VALUES (
+        ${id}, ${name}, ${email}, ${imageUrl}, ${gender}, ${birthdate}, ${phone_number}, ${address}, 
+        ${province}, ${city}
+      )
     `;
   } catch (error) {
     console.error('Database Error:', error);
@@ -328,7 +444,12 @@ export async function updateCustomer(
   const validatedFields = UpdateCustomerSchema.safeParse({
     name: formData.get('name') ?? '',
     email: formData.get('email') ?? '',
-    image_url: formData.get('image_url') ?? '/customers/amy-burns.png',
+    gender: formData.get('gender') ?? '',
+    birthdate: formData.get('birthdate') ?? '',
+    phone_number: formData.get('phone_number') ?? '',
+    address: formData.get('address') ?? '',
+    province: formData.get('province') ?? '',
+    city: formData.get('city') ?? '',
   });
 
   if (!validatedFields.success) {
@@ -338,14 +459,84 @@ export async function updateCustomer(
     };
   }
 
-  const { name, email, image_url } = validatedFields.data;
+  const { name, email, gender, birthdate, phone_number, address, province, city } =
+    validatedFields.data;
 
   try {
-    await sql`
-      UPDATE customers
-      SET name = ${name}, email = ${email}, image_url = ${image_url}
-      WHERE id = ${id}
+    const validCity = await sql`
+      SELECT code FROM region
+      WHERE code = ${city} AND level = 'city' AND parent_code = ${province}
     `;
+    if (validCity.length === 0) {
+      return {
+        errors: {
+          city: ['Selected city does not match the chosen province.'],
+        },
+        message: 'Invalid province and city combination.',
+      };
+    }
+  } catch (error) {
+    console.error('Database Error validating region:', error);
+    return {
+      message: 'Database Error: Failed to validate region.',
+    };
+  }
+
+  const photoEntry = formData.get('photo');
+  let newImageUrl: string | null = null;
+
+  if (photoEntry instanceof File && photoEntry.size > 0) {
+    try {
+      const uploaded = await processAndSaveProfilePhoto(
+        photoEntry,
+        'customers/photo',
+      );
+      newImageUrl = uploaded.url;
+    } catch (error) {
+      const errMsg =
+        error instanceof Error
+          ? error.message
+          : 'Failed to upload profile photo.';
+      return {
+        errors: {
+          photo: [errMsg],
+        },
+        message: 'Image upload failed. Please upload a valid image file.',
+      };
+    }
+  }
+
+  try {
+    if (newImageUrl) {
+      await sql`
+        UPDATE customers
+        SET
+          name = ${name},
+          email = ${email},
+          image_url = ${newImageUrl},
+          gender = ${gender},
+          birthdate = ${birthdate},
+          phone_number = ${phone_number},
+          address = ${address},
+          province = ${province},
+          city = ${city}
+        WHERE id = ${id}
+      `;
+    } else {
+      await sql`
+        UPDATE customers
+        SET
+          name = ${name},
+          email = ${email},
+          gender = ${gender},
+          birthdate = ${birthdate},
+          phone_number = ${phone_number},
+          address = ${address},
+          province = ${province},
+          city = ${city}
+        WHERE id = ${id}
+      `;
+    }
   } catch (error) {
     console.error('Database Error:', error);
     return {
